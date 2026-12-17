@@ -31,12 +31,12 @@
 
 「함께 영향받는 화면」 = 바꿀 코드를 함께 쓰는 다른 화면이다(예: 문제 1에서는 상품 상세의 별점 · 홈의 종류 메뉴).
 
-- 원인:
-- 추천 방법과 이유:
-- 수정 파일(이 파일만 수정 스킬이 고친다 — 경로만):
-- 건드리지 않을 파일:
-- 함께 영향받는 화면:
-- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표):
+- 원인: 골드 회원가를 화면마다 따로 계산한다(`catalog/shop_views.py:17-19` 상세 · `catalog/templatetags/member.py:16-18` 목록 · `shop_views.py:70` 장바구니 · `shop_views.py:92` 주문). 장바구니만 `정가 × 0.9`(설정 무시, 하드코딩)를 `ROUND_HALF_UP`으로 10원 단위에 반올림해 4,350 × 0.9 = 3,915 → 3,920원(상세 · 주문은 10원 미만 버림 → 3,910원), 합계 3,920 × 2 = 7,840원. 장바구니 · 주문과 헤더 배너(`templates/partials/header_extra.html:11`의 「10%」)는 설정 `MEMBER_DISCOUNT_RATES`를 읽지 않아 15%로 바꿔도 따라가지 않는다.
+- 추천 방법과 이유: 방법 A — 계산을 이미 설정을 읽는 `member_price` 한 함수(`catalog/templatetags/member.py`)에 모으고(할인율만 돌려주는 `discount_rate(tier)`를 같은 파일에 더한다), 상세 · 장바구니 · 주문 뷰는 그 함수를 부르고, 배너는 `{{ member_tier|discount_rate }}` 필터로 쓴다. 파일 3개로 화면 값(3,910원 · 7,820원 · 형식)은 그대로이고 설정 참조 1곳 · 하드코딩 0곳이 된다(제약 1 · 2 충족). 방법 B(새 `catalog/pricing.py`로 이전)는 5개 파일을 바꿔 더 깔끔하나 파일이 많다. 위험: 뷰가 templatetags 모듈을 import하는 구조(추측: 수정 후 읽기 어색함).
+- 수정 파일(이 파일만 수정 스킬이 고친다 — 경로만): catalog/shop_views.py · catalog/templatetags/member.py · templates/partials/header_extra.html
+- 건드리지 않을 파일: bakery/settings.py(제약 3 — 설정값 10은 운영팀이 바꾼다) · catalog/context_processors.py · catalog/views.py · templates/catalog/*.html · catalog/models.py · docs/ · harness/ · catalog/tests/ · reservations/ 전체
+- 함께 영향받는 화면: 상품 목록(`member_price` 필터를 같이 쓴다, 계산 결과는 그대로) · 상품 상세 · 장바구니 · 주문 완료 · 모든 화면의 헤더 배너(`base.html:57`이 포함)
+- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표): 파일 3개를 바꾸면 상품 상세의 회원가 · 장바구니 단가/합계 · 주문 금액 · 모든 화면 헤더 배너의 할인율 문구와 상품 목록의 골드 회원가 칸이 영향을 받는다
 - 자세한 분석: `notes/analysis-2.md`
 
 ## 지킬 기능 (회귀 테스트: 고치기 전후 모두 통과)
@@ -71,7 +71,13 @@
 
 | 바꿀 코드 (파일:함수) | 영향을 받는 기능 (어느 화면의 무엇) | 근거 (쓰는 곳 파일:줄) | 실행하는 테스트 |
 |---|---|---|---|
-| | | | |
+| catalog/templatetags/member.py:member_price (+ 새 discount_rate) | 상품 목록의 골드 회원가 칸 (P2) | templates/catalog/product_list.html:22 | |
+| catalog/shop_views.py:product_detail | 상품 상세의 회원가 (P2) | catalog/shop_views.py:17-19 · templates/catalog/product_detail.html:9 | |
+| catalog/shop_views.py:cart_view | 장바구니의 단가 · 줄 금액 · 합계 (P2 · P3, 재현 C1) | catalog/shop_views.py:68-74 · templates/catalog/cart.html:13-20 | |
+| catalog/shop_views.py:order_create | 주문 완료 화면의 단가 · 줄 금액 · 주문 금액 (P2 · P3) | catalog/shop_views.py:91-99 · templates/catalog/order_complete.html:12-19 | |
+| templates/partials/header_extra.html (배너) | 모든 화면 헤더의 골드 회원 할인율 배너 (P4) | templates/base.html:57 · header_extra.html:11 | |
+| 위 전부(설정 한 곳) | 할인율 설정만 바꾸면 다섯 화면이 따라가는 것 (G1 · G2) | bakery/settings.py:69 | |
+| catalog/shop_views.py:order_create | 주문 후 장바구니가 비워지고 주문 줄이 저장되는 흐름 (새 기능) | catalog/shop_views.py:85-101 | |
 
 ## 비교표 — 규칙으로 계산한 값과 지금 코드가 낸 값 (3단계에 테스트를 돌린 뒤 Claude가 채운다)
 
