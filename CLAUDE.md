@@ -130,3 +130,17 @@
 - 검증 도구(`harness/`의 `.py`) · 제공 테스트 도구 · seed · `bakery/diagnostics.py`는 고치지 않는다(「폴더」 표).
 - 커밋과 태그는 참여자가 한다. 요청받지 않으면 `git commit` · `git tag`를 하지 않는다.
 - `.claude/`(스킬 · 권한) · `notes/`의 변경은 참여자가 한 것이다.
+
+## 이번 작업
+
+문제 2 · 3에서 단계마다 쓸 스킬이다(참여자가 골랐다). 서브에이전트는 이 절을 보고 그 스킬의 절차를 따른다.
+
+| 단계 | 스킬 | SKILL.md 경로 |
+|---|---|---|
+| 원인 분석 | `analyze-cause` | `.claude/skills/analyze-cause/SKILL.md` |
+| 테스트 | `feature-tests` | `.claude/skills/feature-tests/SKILL.md` |
+| 수정 | `fix-issue` | `.claude/skills/fix-issue/SKILL.md` |
+| 두 번째 리뷰 | `code-review` | `.claude/skills/code-review/SKILL.md` |
+
+- `code-review`는 기준점(`baseline-N` 또는 앞 문제를 고친 `fixed-N`)을 받아 `git diff 기준점...HEAD`를 본다. 수정을 커밋하기 전에는 diff가 비어 있을 수 있으니, 참여자가 커밋한 뒤에 돌리거나 기준점을 부를 때 함께 넘긴다.
+- 이 스킬은 이슈 트래커를 가정하고 기준점이 없으면 사람에게 묻는다. 서브에이전트는 질문할 수 없으니(공통 규칙), 기준점과 요청서(`docs/request-N.md`)의 경로를 부를 때 함께 넘기거나 메인 대화가 직접 돌린다. 이슈 트래커 · 용어집 · 설계 결정 기록은 이 저장소에 없으니 만들지 말고 건너뛴다.
