@@ -26,3 +26,33 @@
 | 참고 | `catalog/shop_views.py:55,71` | `discount_rate(tier)`가 `MEMBER_DISCOUNT_RATES[tier]`를 직접 인덱싱합니다. 세션의 `member_tier`는 `set_tier`(30-31줄)가 `TIERS`에 있는 값만 저장하므로 지금은 문제가 없습니다. | 조치 필요 없음. |
 
 - **참고(부작용):** `check.py --label after`를 돌려 `harness/results/2/measure-after.json`이 갱신되었을 수 있습니다. 이 파일은 검사 도구가 쓰는 측정 기록이고, 제가 직접 고친 파일은 없습니다. 실제 갱신 여부는 `git status`에 `harness/results/`가 따로 나오지 않아 확인하지 못했습니다(추측).
+
+---
+
+# 두 번째 리뷰 (code-review 절차 · 문제 2 담당 서브에이전트)
+
+- 범위: `baseline-2...fixed-2`(커밋 `169951d`) · 명세: `docs/request-2.md` · `docs/rules-2.md` · `harness/CONTRACT-2.md` · 규칙: `CLAUDE.md`(이슈 트래커 없음)
+- 검사: `check.py 2` — 회귀 5/5 · 재현 3/3 · 그 밖의 테스트 2/2 통과
+
+**결론: 필수 수정이 없다. 참고 지적만 있다.** 앱 파일 3개만 바뀌었고, CONTRACT-2의 「수정 파일」과 같다. `notes/` 변경은 참여자 메모라 제외했다.
+
+## Standards
+| 구분 | 파일:줄 | 무엇이 문제인가 | 고칠 방법 |
+|---|---|---|---|
+| 문서화된 규칙 | 해당 없음 | 위반을 찾지 못했다. 수정 파일 밖 변경이 없고, `bakery/settings.py`·tests·harness·docs·seed도 건드리지 않았다. 입력값에 맞춘 분기나 상수도 없다. | — |
+| 냄새(참고): Middle Man / Speculative Generality | `catalog/templatetags/member.py` `discount_rate` | 설정을 한 번 읽어 돌려주는 얇은 필터다. 다만 배너 템플릿이 설정 값을 읽으려면 필요하고(`header_extra.html:11`), 제약 1·2·G2를 만족시키는 쓰임이 있다. | 지금대로 둔다(문제 아님). |
+| 냄새(참고): Mysterious Name | `catalog/shop_views.py:7·17` | 뷰가 `member_price` 함수를 import하는데, 같은 줄의 컨텍스트 키 `"member_price"`와 이름이 같아 읽을 때 헷갈린다. 템플릿 필터 모듈을 뷰가 import하는 구조도 어색하다(분석서도 같은 위험을 적었다). | 순수 계산 함수를 별도 모듈로 뽑는 방안은 분석서의 방법 B였고, 파일이 늘어 보류된 것이다. 지금은 유지해도 된다. |
+| 냄새(참고): 새 분기 | `member.py` `if not rate: return price` | 할인율이 0이면 정가를 그대로 돌려주는 예외 분기다. P1(일반은 정가)과 맞다. 일반 등급 정가가 10으로 나눠떨어지지 않아도(2,995원) 버림 없이 나오게 하는 장치이며, 주석에 이유가 있다. | 없음. |
+
+## Spec
+| 구분 | 파일:줄 | 무엇이 문제인가 | 고칠 방법 |
+|---|---|---|---|
+| 완료 조건 1 (P1~P4 모든 화면 동일) | `shop_views.py:17·63·82`, `member.py` | 충족이다. 상세·장바구니·주문이 모두 `member_price` 하나를 쓰고, 목록은 `product_list.html:22`가 같은 필터를 쓴다. 장바구니의 `0.9`와 `ROUND_HALF_UP` 반올림이 사라져 3,920원/7,840원 버그가 해결됐다(C1 통과). | — |
+| 완료 조건 2 / 제약 1 | `member.py` `discount_rate`, `bakery/settings.py:69` | 충족이다. `settings.MEMBER_DISCOUNT_RATES` 접근은 `member.py`의 `discount_rate` 한 곳뿐이다(grep 확인). G1(15%일 때 5/5)과 G2가 통과한다. | — |
+| 제약 2 | `header_extra.html:11` | 충족이다. 「10%」 문구가 `{{ member_tier\|discount_rate }}`로 바뀌었다. 뷰·템플릿의 `0.9`·`10%` 하드코딩이 grep으로 0건이다. 10원 미만 버림 규칙은 `member.py` 한 곳에만 있다. | — |
+| 제약 3 | `bakery/settings.py` | 충족이다. 설정값은 변경되지 않았다(`{"basic": 0, "gold": 10}`). | — |
+| 제약 4 | `header_extra.html:1` | 충족이다. `{% load member %}`만 앞에 더해졌고 표시 형식은 같다. 배너 문구는 설정값이 10일 때 「골드 회원 10% 할인」으로 이전과 같다. 이 줄 앞부분 `<style>` 줄이 바뀐 것은 load 태그 삽입 때문이다. | — |
+| 범위 초과 | 전체 diff | 없다. 요청하지 않은 동작 추가가 없다. | — |
+| 구현된 듯하나 잘못된 것 | — | 찾지 못했다. 직접 계산해 보면 4,350원은 3,910원, 5,000원은 4,500원, 2,990원은 2,690원이고, 15%에서 4,350원은 3,690원이다. 모두 P2와 용어 절 값과 같다. | — |
+
+**요약:** Standards 지적 0건(필수 수정 없음), 냄새 참고 3건. 가장 나쁜 것은 「없음」이다(참고 수준: 뷰가 templatetags의 함수를 import하는 구조). Spec 지적 0건. 가장 나쁜 것은 「없음」이다.
